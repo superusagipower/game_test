@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>絶対に抱かれたい受け VS 絶対に興味がない攻め</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+      background: #151515;
+      color: #f2f2f2;
+    }
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .panel {
+      background: #222;
+      border: 1px solid #333;
+      border-radius: 10px;
+      padding: 12px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 20px;
+      color: #ff9ecf;
+    }
+    h2 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      color: #ffd7a1;
+    }
+    .full { grid-column: 1 / -1; }
+    .row { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
+    .bar-wrap {
+      background: #111;
+      border: 1px solid #444;
+      border-radius: 6px;
+      height: 14px;
+      overflow: hidden;
+      width: 160px;
+      display: inline-block;
+      vertical-align: middle;
+      margin-left: 4px;
+    }
+    .bar {
+      height: 100%;
+      transition: width .2s;
+    }
+    .hp { background: #67d567; }
+    .lust { background: #ff699f; }
+    .alert { background: #f6c85f; }
+    .charm { background: #74b9ff; }
+    .mood-good { color: #8ef58e; }
+    .mood-normal { color: #f2f2f2; }
+    .mood-bad { color: #ff8b8b; }
+
+    button {
+      border: none;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #3a3a3a;
+      color: #fff;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:hover { background: #4a4a4a; }
+    button:disabled {
+      background: #2b2b2b;
+      color: #888;
+      cursor: not-allowed;
+    }
+
+    input[type="text"], select {
+      padding: 6px;
+      border-radius: 6px;
+      border: 1px solid #555;
+      background: #1a1a1a;
+      color: #fff;
+    }
+
+    .log {
+      height: 260px;
+      overflow-y: auto;
+      background: #0f0f0f;
+      border: 1px solid #333;
+      padding: 8px;
+      border-radius: 8px;
+      line-height: 1.5;
+      font-size: 14px;
+      white-space: pre-wrap;
+    }
+
+    .inventory-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .item {
+      background: #1b1b1b;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 6px;
+      font-size: 13px;
+    }
+    .small { font-size: 12px; opacity: .9; }
+    .danger { color: #ff8b8b; }
+    .good { color: #8ef58e; }
+    .accent { color: #ffd7a1; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="panel full">
+      <h1>絶対に抱かれたい受け VS 絶対に興味がない攻め</h1>
+      <div class="row">
+        <label>受け名: <input id="ukeNameInput" type="text" value="受け" /></label>
+        <label>攻め名: <input id="semeNameInput" type="text" value="攻め" /></label>
+        <button id="applyNamesBtn">名前反映</button>
+        <button id="resetBtn">リセット</button>
+      </div>
+      <div class="small">目標：通常クリア（襲う成功） or 特殊クリア（攻めが抱く）</div>
+    </div>
+
+    <div class="panel">
+      <h2>日数・状態</h2>
+      <div id="dayInfo"></div>
+      <div id="moodInfo"></div>
+      <div id="suspiciousInfo"></div>
+      <div id="clearConditionHint" class="small accent"></div>
+    </div>
+
+    <div class="panel">
+      <h2>所持金・素材</h2>
+      <div id="moneyInfo"></div>
+      <div id="materialInfo"></div>
+      <div id="inventoryInfo"></div>
+      <div class="small">インベントリ上限: 10</div>
+    </div>
+
+    <div class="panel">
+      <h2 id="semeTitle">攻めステータス</h2>
+      <div id="semeStatus"></div>
+    </div>
+
+    <div class="panel">
+      <h2 id="ukeTitle">受けステータス</h2>
+      <div id="ukeStatus"></div>
+    </div>
+
+    <div class="panel full">
+      <h2>行動コマンド（1回実行で1日経過）</h2>
+      <div class="row">
+        <button data-action="sleep">寝る (0)</button>
+        <button data-action="explore">探索 (20)</button>
+        <button data-action="idle">なにもしない (5)</button>
+        <button data-action="woo">口説く (15)</button>
+        <button data-action="assault">襲う (40)</button>
+        <button data-action="tempt">誘惑 (30)</button>
+        <button data-action="craft">クラフト (10)</button>
+      </div>
+      <div class="row">
+        <select id="useItemSelect"></select>
+        <button id="useItemBtn">アイテム使用</button>
+        <button id="giveFavoriteBtn">攻めの好物を渡す</button>
+        <button id="sellMatBtn">素材を売る(1=10円)</button>
+      </div>
+      <div class="small">※ 攻めHPが0だと「寝る」以外は不可。受けHP不足の行動は不可。</div>
+    </div>
+
+    <div class="panel full">
+      <h2>ログ</h2>
+      <div id="log" class="log"></div>
+    </div>
+  </div>
+
+  <script>
+    const MAX_INVENTORY = 10;
+
+    const itemDefs = {
+      "エナドリ": { type: "consumable", desc: "受けHP+35", use: (s) => { s.uke.hp = clamp(s.uke.hp + 35, 0, 100); log("エナドリで受けHPが回復した。"); } },
+      "チョコ": { type: "consumable", desc: "攻め性欲+15", use: (s) => { s.seme.lust = clamp(s.seme.lust + 15, 0, 100); log("チョコで攻めの性欲が少し上がった。"); } },
+      "香水": { type: "consumable", desc: "受け魅力+8", use: (s) => { s.uke.charm = clamp(s.uke.charm + 8, 0, 100); log("香水で受けの魅力が上がった。"); } },
+      "攻めの好物": { type: "key", desc: "渡すと翌日機嫌が良好", use: null },
+
+      "手作り媚薬": { type: "crafted", desc: "攻め性欲+25 / 警戒+5", use: (s) => {
+        s.seme.lust = clamp(s.seme.lust + 25, 0, 100);
+        s.seme.alert = clamp(s.seme.alert + 5, 0, 100);
+        log("手作り媚薬を使った。攻めの性欲↑、ただし少し警戒された。");
+      }},
+      "高級媚薬": { type: "crafted", desc: "攻め性欲+40 / 警戒+8", use: (s) => {
+        s.seme.lust = clamp(s.seme.lust + 40, 0, 100);
+        s.seme.alert = clamp(s.seme.alert + 8, 0, 100);
+        log("高級媚薬を使った。攻めの性欲が大きく上がるが警戒も上がる。");
+      }},
+      "なぞのおもちゃ（改）": { type: "crafted", desc: "受け性欲が減らなくなる(5日)", use: (s) => {
+        s.effects.ukeLustLock = 5;
+        log("なぞのおもちゃ（改）発動。5日間、受けの性欲が減らない。");
+      }},
+      "お酒": { type: "crafted", desc: "1日だけ攻め警戒心0", use: (s) => {
+        s.effects.semeDrunkDays = 1;
+        log("お酒で攻めが酩酊。今日の判定で警戒心0扱い。");
+      }},
+      "いいお酒": { type: "crafted", desc: "2日間、攻め警戒心0", use: (s) => {
+        s.effects.semeDrunkDays = 2;
+        log("いいお酒で攻めが酩酊。2日間、警戒心0扱い。");
+      }},
+    };
+
+    const craftDefs = {
+      "手作り媚薬": { mat: 2, money: 30 },
+      "高級媚薬": { mat: 4, money: 80 },
+      "なぞのおもちゃ（改）": { mat: 5, money: 100 },
+      "お酒": { mat: 2, money: 40 },
+      "いいお酒": { mat: 4, money: 90 },
+    };
+
+    let state = {};
+
+    function initState() {
+      state = {
+        day: 1,
+        ended: false,
+        winner: null,
+        history: [],
+        uke: {
+          name: "受け",
+          hp: 100,
+          charm: 0,
+          lust: 100,
+        },
+        seme: {
+          name: "攻め",
+          hp: 100,
+          lust: 0,
+          alert: 100,
+          mood: "普通", // 良好 / 普通 / 不機嫌
+        },
+        money: 50,
+        materials: 0,
+        inventory: [],
+        effects: {
+          ukeLustLock: 0,
+          semeDrunkDays: 0,
+          suspiciousMode: false,
+          suspiciousStreakDays: 0,
+          favoriteGivenToday: false,
+          failedFlirtToday: false,
+          specialTriggerArmed: false,
+        },
+      };
+      addItem("エナドリ");
+      addItem("香水");
+      log("ゲーム開始。焦らず計画的に攻めを落とそう。");
+      render();
+    }
+
+    function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+    function log(text) {
+      state.history.push(`[Day ${state.day}] ${text}`);
+      const logEl = document.getElementById("log");
+      logEl.textContent = state.history.slice(-300).join("\n");
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function moodClass(mood) {
+      if (mood === "良好") return "mood-good";
+      if (mood === "不機嫌") return "mood-bad";
+      return "mood-normal";
+    }
+
+    function bar(value, cls) {
+      return `<span class="bar-wrap"><span class="bar ${cls}" style="width:${value}%"></span></span> ${value}`;
+    }
+
+    function addItem(itemName) {
+      if (state.inventory.length < MAX_INVENTORY) {
+        state.inventory.push(itemName);
+        return true;
+      }
+      // 溢れたら自動売却（仕様の「売却・廃棄を選択」の簡易版）
+      state.money += 20;
+      log(`インベントリ満杯。${itemName}は自動売却(+20円)。`);
+      return false;
+    }
+
+    function removeItem(itemName) {
+      const idx = state.inventory.indexOf(itemName);
+      if (idx >= 0) state.inventory.splice(idx, 1);
+    }
+
+    function countItem(name) {
+      return state.inventory.filter(i => i === name).length;
+    }
+
+    function getEffectiveAlert() {
+      if (state.effects.semeDrunkDays > 0) return 0;
+      return state.seme.alert;
+    }
+
+    function canAct(cost) {
+      if (state.ended) return false;
+      if (state.seme.hp <= 0 && cost !== 0) {
+        log("攻めは寝ていて干渉不能。寝るしかできない。");
+        return false;
+      }
+      if (state.uke.hp < cost) {
+        log("受けのHPが足りない。");
+        return false;
+      }
+      return true;
+    }
+
+    function consumeUkeHp(cost) {
+      state.uke.hp = clamp(state.uke.hp - cost, 0, 100);
+    }
+
+    function endDay() {
+      // 日次減衰・回復など
+      if (state.effects.ukeLustLock > 0) {
+        state.effects.ukeLustLock--;
+      } else {
+        state.uke.lust = clamp(state.uke.lust - 3, 0, 100);
+      }
+      state.seme.lust = clamp(state.seme.lust - 2, 0, 100);
+
+      // 機嫌判定（翌日）
+      let nextMood = "普通";
+      if (state.effects.favoriteGivenToday) nextMood = "良好";
+      if (state.effects.failedFlirtToday) nextMood = "不機嫌";
+
+      state.seme.mood = nextMood;
+      state.effects.favoriteGivenToday = false;
+      state.effects.failedFlirtToday = false;
+
+      // 不審者警戒の発動条件：3日連続で探索3回以上（1日1行動なので簡易化し、3日連続探索で発動）
+      // 仕様をゲーム化するため、3日連続で探索したら発動扱いに調整
+      if (state.effects.suspiciousStreakDays >= 3) {
+        state.effects.suspiciousMode = true;
+      }
+      if (state.effects.suspiciousMode) {
+        state.seme.alert = clamp(state.seme.alert + 5, 0, 100);
+      }
+
+      if (state.effects.semeDrunkDays > 0) state.effects.semeDrunkDays--;
+
+      state.day++;
+      render();
+      checkPassiveEnd();
+    }
+
+    function checkPassiveEnd() {
+      // 特殊クリアのトリガー確認
+      if (
+        state.effects.specialTriggerArmed &&
+        state.uke.charm >= 90 &&
+        state.seme.lust >= 100 &&
+        state.seme.alert <= 10
+      ) {
+        state.ended = true;
+        state.winner = "special";
+        log("【特殊クリア】攻めが自ら抱いてきた……最高評価達成！");
+        render();
+      }
+    }
+
+    function actionSleep() {
+      if (state.ended) return;
+      state.uke.hp = 100;
+      state.seme.hp = 100;
+      log("寝た。双方のHPが全回復。");
+      endDay();
+    }
+
+    function actionExplore() {
+      const cost = state.effects.suspiciousMode ? 30 : 20;
+      if (!canAct(cost)) return;
+      consumeUkeHp(cost);
+      state.effects.suspiciousStreakDays += 1;
+
+      const r = Math.random();
+      if (r < 0.25) {
+        const gains = ["エナドリ", "チョコ", "香水"];
+        const pick = gains[Math.floor(Math.random() * gains.length)];
+        addItem(pick);
+        log(`探索成功。${pick}を入手。`);
+      } else if (r < 0.35) {
+        addItem("攻めの好物");
+        log("探索でレア発見！『攻めの好物』を入手。");
+      } else if (r < 0.75) {
+        const mat = 1 + Math.floor(Math.random() * 3);
+        state.materials += mat;
+        log(`探索で素材+${mat}。`);
+      } else {
+        const money = 20 + Math.floor(Math.random() * 31);
+        state.money += money;
+        log(`探索でお金+${money}円。`);
+      }
+
+      state.seme.hp = clamp(state.seme.hp - 8, 0, 100);
+      endDay();
+    }
+
+    function actionIdle() {
+      if (!canAct(5)) return;
+      consumeUkeHp(5);
+      state.effects.suspiciousStreakDays = 0;
+
+      let gain = 3 + Math.floor(Math.random() * 3); // 3-5
+      if (state.seme.mood === "不機嫌") gain += 10;
+      if (state.seme.mood === "良好") gain += 3;
+      state.uke.charm = clamp(state.uke.charm + gain, 0, 100);
+
+      log(`なにもしない。魅力が+${gain}。`);
+      endDay();
+    }
+
+    function actionWoo() {
+      if (!canAct(15)) return;
+      consumeUkeHp(15);
+      state.effects.suspiciousStreakDays = 0;
+
+      const effAlert = getEffectiveAlert();
+      const moodBonus = state.seme.mood === "良好" ? 0.12 : state.seme.mood === "不機嫌" ? -0.15 : 0;
+      const base = 0.45 + (state.uke.charm / 200) - (effAlert / 250) + moodBonus;
+      const success = Math.random() < clamp(base, 0.05, 0.9);
+
+      if (success) {
+        const down = 8 + Math.floor(state.uke.charm / 20) + (state.seme.mood === "良好" ? 4 : 0);
+        state.seme.alert = clamp(state.seme.alert - down, 0, 100);
+        state.seme.lust = clamp(state.seme.lust + 6, 0, 100);
+        log(`口説き成功。警戒心-${down}、性欲+6。`);
+      } else {
+        let pen = 8;
+        if (state.seme.mood === "不機嫌") pen *= 2;
+        state.seme.alert = clamp(state.seme.alert + pen, 0, 100);
+        state.effects.failedFlirtToday = true;
+        log(`口説き失敗。警戒心+${pen}。翌日は不機嫌。`);
+      }
+
+      state.seme.hp = clamp(state.seme.hp - 10, 0, 100);
+      endDay();
+    }
+
+    function actionAssault() {
+      if (!canAct(40)) return;
+      consumeUkeHp(40);
+      state.effects.suspiciousStreakDays = 0;
+
+      if (state.uke.charm < 50 || state.seme.lust < 70) {
+        log("条件不足で襲うは不発（魅力50以上、攻め性欲70以上が必要）。");
+        const pen = state.seme.mood === "不機嫌" ? 24 : 12;
+        state.seme.alert = clamp(state.seme.alert + pen, 0, 100);
+        state.effects.failedFlirtToday = true;
+        endDay();
+        return;
+      }
+
+      const effAlert = getEffectiveAlert();
+      const rate = clamp(0.2 + (state.uke.charm / 130) + (state.seme.lust / 170) - (effAlert / 150), 0.05, 0.95);
+      if (Math.random() < rate) {
+        state.ended = true;
+        state.winner = "normal";
+        log(`【通常クリア】襲撃成功！ ${state.uke.name}は${state.seme.name}に抱かれた！`);
+        render();
+      } else {
+        const pen = state.seme.mood === "不機嫌" ? 30 : 15;
+        state.seme.alert = clamp(state.seme.alert + pen, 0, 100);
+        state.seme.hp = clamp(state.seme.hp - 25, 0, 100);
+        state.effects.failedFlirtToday = true;
+        log(`襲撃失敗…。警戒心+${pen}、攻めHP-25、翌日は不機嫌。`);
+        endDay();
+      }
+    }
+
+    function actionTempt() {
+      if (!canAct(30)) return;
+      consumeUkeHp(30);
+      state.effects.suspiciousStreakDays = 0;
+
+      if (state.uke.charm < 40 || state.seme.alert > 60) {
+        state.effects.failedFlirtToday = true;
+        const pen = state.seme.mood === "不機嫌" ? 20 : 10;
+        state.seme.alert = clamp(state.seme.alert + pen, 0, 100);
+        log(`誘惑失敗（条件不足: 魅力40以上 & 警戒心60以下推奨）。警戒心+${pen}。`);
+        endDay();
+        return;
+      }
+
+      // 特殊クリア条件の導線
+      if (
+        state.effects.specialTriggerArmed &&
+        state.uke.charm >= 90 &&
+        state.seme.lust >= 100 &&
+        state.seme.alert <= 10
+      ) {
+        state.ended = true;
+        state.winner = "special";
+        log("【特殊クリア】誘惑をきっかけに、攻めが自ら抱いてきた！");
+        render();
+        return;
+      }
+
+      // 通常誘惑成功
+      const effAlert = getEffectiveAlert();
+      const rare = Math.random() < 0.03; // 極稀
+      if (rare && state.uke.charm >= 80 && state.seme.lust >= 85) {
+        state.ended = true;
+        state.winner = "special";
+        log("【特殊寄りクリア】極稀な展開で攻めが折れた！");
+        render();
+        return;
+      }
+
+      const success = Math.random() < clamp(0.35 + state.uke.charm/180 - effAlert/220, 0.1, 0.9);
+      if (success) {
+        state.seme.alert = clamp(state.seme.alert - 15, 0, 100);
+        state.seme.lust = clamp(state.seme.lust + 12, 0, 100);
+        log("誘惑成功。警戒心-15、性欲+12。");
+      } else {
+        const pen = state.seme.mood === "不機嫌" ? 24 : 12;
+        state.seme.alert = clamp(state.seme.alert + pen, 0, 100);
+        state.effects.failedFlirtToday = true;
+        log(`誘惑失敗。警戒心+${pen}、翌日は不機嫌。`);
+      }
+
+      state.seme.hp = clamp(state.seme.hp - 15, 0, 100);
+      endDay();
+    }
+
+    function actionCraft() {
+      if (!canAct(10)) return;
+      consumeUkeHp(10);
+      state.effects.suspiciousStreakDays = 0;
+
+      const options = Object.keys(craftDefs).map((k, i) =>
+        `${i+1}: ${k} (素材${craftDefs[k].mat}, ${craftDefs[k].money}円)`
+      ).join("\n");
+      const ans = prompt("作るものを番号で選択:\n" + options);
+      if (!ans) { log("クラフトをキャンセル。"); endDay(); return; }
+
+      const idx = parseInt(ans, 10) - 1;
+      const keys = Object.keys(craftDefs);
+      if (idx < 0 || idx >= keys.length) {
+        log("無効な番号。クラフト失敗。");
+        endDay();
+        return;
+      }
+
+      const name = keys[idx];
+      const req = craftDefs[name];
+      if (state.materials < req.mat || state.money < req.money) {
+        log(`素材またはお金不足。${name}を作れない。`);
+        endDay();
+        return;
+      }
+
+      state.materials -= req.mat;
+      state.money -= req.money;
+      addItem(name);
+      log(`クラフト成功：${name}を作成。`);
+      endDay();
+    }
+
+    function useItem() {
+      if (state.ended) return;
+      const select = document.getElementById("useItemSelect");
+      const item = select.value;
+      if (!item) return;
+
+      if (!(item in itemDefs)) return;
+      if (!countItem(item)) {
+        log("そのアイテムは持っていない。");
+        return;
+      }
+      if (!itemDefs[item].use) {
+        log("そのアイテムは直接使用できない（渡す系アイテム）。");
+        return;
+      }
+      removeItem(item);
+      itemDefs[item].use(state);
+      render();
+    }
+
+    function giveFavorite() {
+      if (state.ended) return;
+      if (!countItem("攻めの好物")) {
+        log("攻めの好物を持っていない。");
+        return;
+      }
+      if (state.seme.mood === "不機嫌") {
+        // 不機嫌時は拒否される仕様
+        log("不機嫌で受け取り拒否された……。");
+        return;
+      }
+      removeItem("攻めの好物");
+      state.effects.favoriteGivenToday = true;
+      // 特殊トリガーを仕込む（翌日に誘惑）
+      if (state.uke.charm >= 90 && state.seme.lust >= 100 && state.seme.alert <= 10) {
+        state.effects.specialTriggerArmed = true;
+      }
+      log("攻めの好物を渡した。翌日の機嫌は良好になりそう。");
+      render();
+    }
+
+    function sellMaterials() {
+      if (state.materials <= 0) {
+        log("売る素材がない。");
+        return;
+      }
+      const gain = state.materials * 10;
+      state.money += gain;
+      log(`素材${state.materials}個を売却して+${gain}円。`);
+      state.materials = 0;
+      render();
+    }
+
+    function render() {
+      document.getElementById("semeTitle").textContent = `${state.seme.name}ステータス`;
+      document.getElementById("ukeTitle").textContent = `${state.uke.name}ステータス`;
+
+      document.getElementById("dayInfo").innerHTML = `Day: <b>${state.day}</b> ${state.ended ? `<span class="danger">（ゲーム終了）</span>` : ""}`;
+      document.getElementById("moodInfo").innerHTML = `機嫌: <b class="${moodClass(state.seme.mood)}">${state.seme.mood}</b>`;
+      document.getElementById("suspiciousInfo").innerHTML =
+        `不審者警戒: <b class="${state.effects.suspiciousMode ? "danger" : "good"}">${state.effects.suspiciousMode ? "発動中" : "なし"}</b>（探索連続日数:${state.effects.suspiciousStreakDays}）`;
+
+      const hint = `通常条件: 魅力50+ / 攻め性欲70+。 特殊条件: 魅力90+ / 攻め性欲100 / 警戒10以下 + 好物翌日に誘惑`;
+      document.getElementById("clearConditionHint").textContent = hint;
+
+      document.getElementById("moneyInfo").innerHTML = `お金: <b>${state.money}円</b>`;
+      document.getElementById("materialInfo").innerHTML = `素材: <b>${state.materials}</b>`;
+      document.getElementById("inventoryInfo").innerHTML = `所持アイテム: <b>${state.inventory.length}/${MAX_INVENTORY}</b>`;
+
+      const semeStatus = `
+        HP: ${bar(state.seme.hp, "hp")}<br>
+        性欲: ${bar(state.seme.lust, "lust")}<br>
+        警戒心: ${bar(state.seme.alert, "alert")}<br>
+        <span class="small">※酩酊中は実効警戒心0（残り${state.effects.semeDrunkDays}日）</span>
+      `;
+      document.getElementById("semeStatus").innerHTML = semeStatus;
+
+      const ukeStatus = `
+        HP: ${bar(state.uke.hp, "hp")}<br>
+        魅力: ${bar(state.uke.charm, "charm")}<br>
+        性欲: ${bar(state.uke.lust, "lust")}<br>
+        <span class="small">※受け性欲固定効果: ${state.effects.ukeLustLock}日</span>
+      `;
+      document.getElementById("ukeStatus").innerHTML = ukeStatus;
+
+      const select = document.getElementById("useItemSelect");
+      select.innerHTML = `<option value="">-- 使用アイテム選択 --</option>`;
+      [...new Set(state.inventory)].forEach(item => {
+        const count = countItem(item);
+        const opt = document.createElement("option");
+        opt.value = item;
+        opt.textContent = `${item} x${count} (${itemDefs[item]?.desc || "?"})`;
+        select.appendChild(opt);
+      });
+
+      if (state.ended) {
+        const msg = state.winner === "special"
+          ? `🎉 特殊クリア（${state.day}日目）`
+          : `🎉 通常クリア（${state.day}日目）`;
+        logOnceEnd(msg);
+      }
+    }
+
+    let endLogged = false;
+    function logOnceEnd(msg) {
+      if (endLogged) return;
+      endLogged = true;
+      log(msg);
+    }
+
+    function applyNames() {
+      const u = document.getElementById("ukeNameInput").value.trim();
+      const s = document.getElementById("semeNameInput").value.trim();
+      if (u) state.uke.name = u;
+      if (s) state.seme.name = s;
+      render();
+      log(`名前を設定：受け=${state.uke.name} / 攻め=${state.seme.name}`);
+    }
+
+    document.querySelectorAll("button[data-action]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const a = btn.dataset.action;
+        if (a === "sleep") actionSleep();
+        if (a === "explore") actionExplore();
+        if (a === "idle") actionIdle();
+        if (a === "woo") actionWoo();
+        if (a === "assault") actionAssault();
+        if (a === "tempt") actionTempt();
+        if (a === "craft") actionCraft();
+      });
+    });
+
+    document.getElementById("useItemBtn").addEventListener("click", useItem);
+    document.getElementById("giveFavoriteBtn").addEventListener("click", giveFavorite);
+    document.getElementById("sellMatBtn").addEventListener("click", sellMaterials);
+    document.getElementById("applyNamesBtn").addEventListener("click", applyNames);
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      endLogged = false;
+      initState();
+    });
+
+    initState();
+  </script>
+</body>
+</html>
