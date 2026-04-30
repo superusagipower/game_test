@@ -634,7 +634,7 @@
       document.getElementById("dayInfo").innerHTML = `Day: <b>${state.day}</b> ${state.ended ? `<span class="danger">（ゲーム終了）</span>` : ""}`;
       document.getElementById("moodInfo").innerHTML = `機嫌: <b class="${moodClass(state.seme.mood)}">${state.seme.mood}</b>`;
       document.getElementById("suspiciousInfo").innerHTML =
-        `不審者警戒: <b class="${state.effects.suspiciousMode ? "danger" : "good"}">${state.effects.suspiciousMode ? "発動中" : "なし"}</b>（探索連続回数:${state.effects.suspiciousStreakDays}）`;
+        `不審者警戒: <b class="${state.effects.suspiciousMode ? "danger" : "good"}">${state.effects.suspiciousMode ? "発動中" : "なし"}</b>（探索連続日数:${state.effects.suspiciousStreakDays}）`;
 
       const hint = `通常条件: 魅力50+ / 攻め性欲70+。 特殊条件: 魅力90+ / 攻め性欲100 / 警戒10以下 + 好物翌日に誘惑`;
       document.getElementById("clearConditionHint").textContent = hint;
