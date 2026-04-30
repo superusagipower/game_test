@@ -155,7 +155,7 @@
     </div>
 
     <div class="panel full">
-      <h2>行動コマンド（1回実行で1日経過）</h2>
+      <h2>行動コマンド（寝ると1日経過・HP全回復）</h2>
       <div class="row">
         <button data-action="sleep">寝る (0)</button>
         <button data-action="explore">探索 (20)</button>
@@ -171,7 +171,7 @@
         <button id="giveFavoriteBtn">攻めの好物を渡す</button>
         <button id="sellMatBtn">素材を売る(1=10円)</button>
       </div>
-      <div class="small">※ 攻めHPが0だと「寝る」以外は不可。受けHP不足の行動は不可。</div>
+      <div class="small">※ 攻めHPが0だと「寝る」以外は不可。受けHP不足の行動は不可。寝るときのみ日数経過・HP全回復。</div>
     </div>
 
     <div class="panel full">
@@ -300,6 +300,11 @@
       return state.inventory.filter(i => i === name).length;
     }
 
+    function displayItemName(name) {
+      if (name === "攻めの好物") return `${state.seme.name}の好物`;
+      return name;
+    }
+
     function getEffectiveAlert() {
       if (state.effects.semeDrunkDays > 0) return 0;
       return state.seme.alert;
@@ -390,10 +395,10 @@
         const gains = ["エナドリ", "チョコ", "香水"];
         const pick = gains[Math.floor(Math.random() * gains.length)];
         addItem(pick);
-        log(`探索成功。${pick}を入手。`);
-      } else if (r < 0.35) {
+        log(`探索成功。${pick}を入手（${itemDefs[pick].desc}）。`);
+      } else if (r < 0.30) {
         addItem("攻めの好物");
-        log("探索でレア発見！『攻めの好物』を入手。");
+        log(`探索でレア発見！『${state.seme.name}の好物』を入手（渡すと翌日機嫌が良好）。`);
       } else if (r < 0.75) {
         const mat = 1 + Math.floor(Math.random() * 3);
         state.materials += mat;
@@ -405,7 +410,7 @@
       }
 
       state.seme.hp = clamp(state.seme.hp - 8, 0, 100);
-      endDay();
+      render();
     }
 
     function actionIdle() {
@@ -419,7 +424,7 @@
       state.uke.charm = clamp(state.uke.charm + gain, 0, 100);
 
       log(`なにもしない。魅力が+${gain}。`);
-      endDay();
+      render();
     }
 
     function actionWoo() {
@@ -446,7 +451,7 @@
       }
 
       state.seme.hp = clamp(state.seme.hp - 10, 0, 100);
-      endDay();
+      render();
     }
 
     function actionAssault() {
@@ -459,7 +464,7 @@
         const pen = state.seme.mood === "不機嫌" ? 24 : 12;
         state.seme.alert = clamp(state.seme.alert + pen, 0, 100);
         state.effects.failedFlirtToday = true;
-        endDay();
+        render();
         return;
       }
 
@@ -476,7 +481,7 @@
         state.seme.hp = clamp(state.seme.hp - 25, 0, 100);
         state.effects.failedFlirtToday = true;
         log(`襲撃失敗…。警戒心+${pen}、攻めHP-25、翌日は不機嫌。`);
-        endDay();
+        render();
       }
     }
 
@@ -490,7 +495,7 @@
         const pen = state.seme.mood === "不機嫌" ? 20 : 10;
         state.seme.alert = clamp(state.seme.alert + pen, 0, 100);
         log(`誘惑失敗（条件不足: 魅力40以上 & 警戒心60以下推奨）。警戒心+${pen}。`);
-        endDay();
+        render();
         return;
       }
 
@@ -532,7 +537,7 @@
       }
 
       state.seme.hp = clamp(state.seme.hp - 15, 0, 100);
-      endDay();
+      render();
     }
 
     function actionCraft() {
@@ -544,13 +549,13 @@
         `${i+1}: ${k} (素材${craftDefs[k].mat}, ${craftDefs[k].money}円)`
       ).join("\n");
       const ans = prompt("作るものを番号で選択:\n" + options);
-      if (!ans) { log("クラフトをキャンセル。"); endDay(); return; }
+      if (!ans) { log("クラフトをキャンセル。"); render(); return; }
 
       const idx = parseInt(ans, 10) - 1;
       const keys = Object.keys(craftDefs);
       if (idx < 0 || idx >= keys.length) {
         log("無効な番号。クラフト失敗。");
-        endDay();
+        render();
         return;
       }
 
@@ -558,15 +563,15 @@
       const req = craftDefs[name];
       if (state.materials < req.mat || state.money < req.money) {
         log(`素材またはお金不足。${name}を作れない。`);
-        endDay();
+        render();
         return;
       }
 
       state.materials -= req.mat;
       state.money -= req.money;
       addItem(name);
-      log(`クラフト成功：${name}を作成。`);
-      endDay();
+      log(`クラフト成功：${name}を作成（${itemDefs[name]?.desc || ""}）。`);
+      render();
     }
 
     function useItem() {
@@ -592,12 +597,12 @@
     function giveFavorite() {
       if (state.ended) return;
       if (!countItem("攻めの好物")) {
-        log("攻めの好物を持っていない。");
+        log(`${state.seme.name}の好物を持っていない。`);
         return;
       }
       if (state.seme.mood === "不機嫌") {
         // 不機嫌時は拒否される仕様
-        log("不機嫌で受け取り拒否された……。");
+        log(`${state.seme.name}は不機嫌で受け取り拒否した……。`);
         return;
       }
       removeItem("攻めの好物");
@@ -606,7 +611,7 @@
       if (state.uke.charm >= 90 && state.seme.lust >= 100 && state.seme.alert <= 10) {
         state.effects.specialTriggerArmed = true;
       }
-      log("攻めの好物を渡した。翌日の機嫌は良好になりそう。");
+      log(`${state.seme.name}の好物を渡した。翌日の機嫌は良好になりそう。`);
       render();
     }
 
@@ -636,7 +641,18 @@
 
       document.getElementById("moneyInfo").innerHTML = `お金: <b>${state.money}円</b>`;
       document.getElementById("materialInfo").innerHTML = `素材: <b>${state.materials}</b>`;
-      document.getElementById("inventoryInfo").innerHTML = `所持アイテム: <b>${state.inventory.length}/${MAX_INVENTORY}</b>`;
+      let invHtml = `所持アイテム: <b>${state.inventory.length}/${MAX_INVENTORY}</b>`;
+      const uniqueItems = [...new Set(state.inventory)];
+      if (uniqueItems.length > 0) {
+        invHtml += '<div class="inventory-list">';
+        uniqueItems.forEach(item => {
+          const count = countItem(item);
+          const desc = itemDefs[item]?.desc || "";
+          invHtml += `<div class="item"><b>${displayItemName(item)}</b> ×${count}<br><span class="small">${desc}</span></div>`;
+        });
+        invHtml += '</div>';
+      }
+      document.getElementById("inventoryInfo").innerHTML = invHtml;
 
       const semeStatus = `
         HP: ${bar(state.seme.hp, "hp")}<br>
@@ -654,13 +670,15 @@
       `;
       document.getElementById("ukeStatus").innerHTML = ukeStatus;
 
+      document.getElementById("giveFavoriteBtn").textContent = `${state.seme.name}の好物を渡す`;
+
       const select = document.getElementById("useItemSelect");
       select.innerHTML = `<option value="">-- 使用アイテム選択 --</option>`;
       [...new Set(state.inventory)].forEach(item => {
         const count = countItem(item);
         const opt = document.createElement("option");
         opt.value = item;
-        opt.textContent = `${item} x${count} (${itemDefs[item]?.desc || "?"})`;
+        opt.textContent = `${displayItemName(item)} x${count} (${itemDefs[item]?.desc || "?"})`;
         select.appendChild(opt);
       });
 
